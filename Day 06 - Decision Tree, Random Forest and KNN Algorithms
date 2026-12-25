@@ -1,0 +1,293 @@
+# Company-Assigned AI Training Program
+# Day 6 - Decision Tree, Random Forest and KNN
+
+import os
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+
+from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.tree import DecisionTreeRegressor
+from sklearn.tree import plot_tree
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.metrics import accuracy_score
+from sklearn.metrics import mean_absolute_error
+from sklearn.impute import SimpleImputer
+from sklearn.preprocessing import OneHotEncoder
+from sklearn.preprocessing import StandardScaler
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+from sklearn.base import clone
+
+
+# PART 7: TITANIC SURVIVAL PREDICTION
+
+print("\n--- Titanic Survival Prediction ---")
+
+# Use a local dataset when available; otherwise use a small offline sample.
+if os.path.exists("titanic.csv"):
+    titanic = pd.read_csv("titanic.csv")
+    print("Loaded local titanic.csv")
+else:
+    titanic = pd.DataFrame([
+        {"age": 22, "sex": "male", "fare": 7.25, "class": "Third", "survived": 0},
+        {"age": 38, "sex": "female", "fare": 71.28, "class": "First", "survived": 1},
+        {"age": 26, "sex": "female", "fare": 7.92, "class": "Third", "survived": 1},
+        {"age": 35, "sex": "female", "fare": 53.10, "class": "First", "survived": 1},
+        {"age": 35, "sex": "male", "fare": 8.05, "class": "Third", "survived": 0},
+        {"age": 54, "sex": "male", "fare": 51.86, "class": "First", "survived": 0},
+        {"age": 2, "sex": "male", "fare": 21.08, "class": "Third", "survived": 1},
+        {"age": 27, "sex": "male", "fare": 11.13, "class": "Third", "survived": 0},
+        {"age": 14, "sex": "female", "fare": 30.07, "class": "Second", "survived": 1},
+        {"age": 4, "sex": "female", "fare": 16.70, "class": "Third", "survived": 1},
+        {"age": 58, "sex": "female", "fare": 26.55, "class": "First", "survived": 1},
+        {"age": 20, "sex": "male", "fare": 8.05, "class": "Third", "survived": 0},
+        {"age": 39, "sex": "male", "fare": 0.00, "class": "Second", "survived": 0},
+        {"age": 31, "sex": "female", "fare": 18.00, "class": "Second", "survived": 1},
+        {"age": 19, "sex": "female", "fare": 7.85, "class": "Third", "survived": 1},
+        {"age": 40, "sex": "male", "fare": 27.90, "class": "Second", "survived": 0},
+        {"age": 32, "sex": "female", "fare": 76.29, "class": "First", "survived": 1},
+        {"age": 25, "sex": "male", "fare": 7.05, "class": "Third", "survived": 0},
+        {"age": 48, "sex": "female", "fare": 39.60, "class": "Second", "survived": 1},
+        {"age": 30, "sex": "male", "fare": 13.00, "class": "Second", "survived": 0},
+        {"age": 3, "sex": "female", "fare": 12.48, "class": "Third", "survived": 1},
+        {"age": 45, "sex": "male", "fare": 8.05, "class": "Third", "survived": 0},
+        {"age": 28, "sex": "female", "fare": 7.75, "class": "Third", "survived": 1},
+        {"age": 60, "sex": "male", "fare": 26.00, "class": "First", "survived": 0}
+    ])
+    print("Using embedded Titanic sample data (24 rows).")
+
+
+print("\nFirst Five Records:")
+print(titanic.head())
+
+# Select features and target
+X = titanic[["age", "sex", "fare", "class"]]
+y = titanic["survived"]
+
+# Split dataset
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42,
+    stratify=y
+)
+
+# Handle missing values and encode categories
+preprocess = ColumnTransformer([
+    ("numeric", Pipeline([
+        ("fill", SimpleImputer(strategy="median")),
+        ("scale", StandardScaler())
+    ]), ["age", "fare"]),
+
+    ("category", Pipeline([
+        ("fill", SimpleImputer(strategy="most_frequent")),
+        ("encode", OneHotEncoder(handle_unknown="ignore"))
+    ]), ["sex", "class"])
+])
+
+# Create machine learning models
+models = {
+    "Decision Tree": DecisionTreeClassifier(
+        max_depth=5, random_state=42
+    ),
+
+    "Random Forest": RandomForestClassifier(
+        n_estimators=100, random_state=42
+    ),
+
+    "KNN": KNeighborsClassifier(n_neighbors=5)
+}
+
+results = {}
+trained_models = {}
+
+# Train and evaluate all models
+print("\n--- Model Accuracy Comparison ---")
+
+for name, algorithm in models.items():
+
+    model = Pipeline([
+        ("preprocess", clone(preprocess)),
+        ("classifier", algorithm)
+    ])
+
+    model.fit(X_train, y_train)
+
+    predictions = model.predict(X_test)
+
+    accuracy = accuracy_score(y_test, predictions)
+
+    results[name] = accuracy
+    trained_models[name] = model
+
+    print(name, "Accuracy:",
+          round(accuracy * 100, 2), "%")
+
+# Find best performing algorithm
+best_accuracy = max(results.values())
+
+best_models = [
+    name for name, score in results.items()
+    if score == best_accuracy
+]
+
+print("\nBest Performing Model(s):",
+      ", ".join(best_models))
+
+print("Best Accuracy:",
+      round(best_accuracy * 100, 2), "%")
+
+
+# PART 8: MINI EXERCISES
+
+# Exercise 1: Decision Tree Salary Prediction
+
+print("\n--- Salary Prediction ---")
+
+salary_data = pd.DataFrame({
+    "Experience": [1, 2, 3, 4, 5, 6,
+                   7, 8, 9, 10],
+
+    "Salary": [25000, 30000, 35000,
+               40000, 45000, 50000,
+               55000, 60000, 65000,
+               70000]
+})
+
+salary_X = salary_data[["Experience"]]
+salary_y = salary_data["Salary"]
+
+salary_X_train, salary_X_test, salary_y_train, salary_y_test = train_test_split(
+    salary_X, salary_y,
+    test_size=0.2, random_state=42
+)
+
+salary_model = DecisionTreeRegressor(
+    random_state=42
+)
+
+salary_model.fit(salary_X_train, salary_y_train)
+
+salary_predictions = salary_model.predict(
+    salary_X_test
+)
+
+print("Salary Model MAE:",
+      mean_absolute_error(
+          salary_y_test, salary_predictions
+      ))
+
+new_employee = pd.DataFrame({
+    "Experience": [5]
+})
+
+salary = salary_model.predict(new_employee)
+
+print("Experience: 5 years")
+print("Predicted Salary:", round(salary[0], 2))
+
+
+# Exercise 2: Decision Tree vs Random Forest
+
+print("\n--- Decision Tree vs Random Forest ---")
+
+dt_accuracy = results["Decision Tree"]
+rf_accuracy = results["Random Forest"]
+
+print("Decision Tree:",
+      round(dt_accuracy * 100, 2), "%")
+
+print("Random Forest:",
+      round(rf_accuracy * 100, 2), "%")
+
+if rf_accuracy > dt_accuracy:
+    print("Random Forest performs better.")
+
+elif dt_accuracy > rf_accuracy:
+    print("Decision Tree performs better.")
+
+else:
+    print("Both models have equal accuracy.")
+
+
+# Exercise 3: KNN with Different K Values
+
+print("\n--- KNN Accuracy Comparison ---")
+
+knn_results = {}
+
+for k in [3, 5, 7]:
+
+    knn_model = Pipeline([
+        ("preprocess", clone(preprocess)),
+        ("classifier",
+         KNeighborsClassifier(n_neighbors=k))
+    ])
+
+    knn_model.fit(X_train, y_train)
+
+    knn_predictions = knn_model.predict(X_test)
+
+    accuracy = accuracy_score(
+        y_test, knn_predictions
+    )
+
+    knn_results[k] = accuracy
+
+    print("K =", k,
+          "Accuracy:",
+          round(accuracy * 100, 2), "%")
+
+best_k = max(knn_results, key=knn_results.get)
+
+print("Best K Value:", best_k)
+
+
+# Exercise 4: Visualize Decision Tree
+
+print("\n--- Decision Tree Visualization ---")
+
+tree_pipeline = trained_models["Decision Tree"]
+
+tree_model = tree_pipeline.named_steps["classifier"]
+
+feature_names = tree_pipeline.named_steps[
+    "preprocess"
+].get_feature_names_out()
+
+plt.figure(figsize=(20, 10))
+
+plot_tree(
+    tree_model,
+    feature_names=feature_names,
+    class_names=["Not Survived", "Survived"],
+    filled=True,
+    rounded=True,
+    fontsize=8
+)
+
+plt.title("Titanic Survival Decision Tree")
+
+plt.tight_layout()
+plt.show()
+
+
+# Exercise 5: Random Forest Explanation
+
+print("\n--- Why Random Forest Performs Better ---")
+
+print("A Decision Tree uses a single tree to make predictions.")
+
+print("Random Forest combines multiple decision trees.")
+
+print("Each tree learns from a random sample of data.")
+
+print("The trees vote to produce the final classification.")
+
+print("This usually reduces overfitting and improves reliability.")
+
+print("However, Random Forest is not always the best model.")
+
+print("\nDay 6 AI Training Completed Successfully!")
