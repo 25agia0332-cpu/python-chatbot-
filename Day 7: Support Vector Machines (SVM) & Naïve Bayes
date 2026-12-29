@@ -1,0 +1,72 @@
+
+import pandas as pd
+import re
+
+from sklearn.model_selection import train_test_split
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.svm import SVC
+from sklearn.naive_bayes import MultinomialNB
+from sklearn.metrics import accuracy_score, precision_score, recall_score
+
+# Load dataset
+df = pd.read_csv("spam.csv")
+df = df.dropna(subset=["Message", "Label"])
+
+# Preprocess text
+def clean_text(text):
+    text = text.lower()
+    text = re.sub(r'[^a-z0-9\s]', '', text)
+    text = " ".join(text.split())
+    return text
+
+df["Message"] = df["Message"].apply(clean_text)
+
+# Convert labels into numerical values
+df["Label"] = df["Label"].str.strip().str.lower()
+df["Label"] = df["Label"].map({"ham": 0, "spam": 1})
+
+# Split dataset
+X_train, X_test, y_train, y_test = train_test_split(
+    df["Message"], df["Label"],
+    test_size=0.2, random_state=42,
+    stratify=df["Label"]
+)
+
+# Convert text using TF-IDF
+vectorizer = TfidfVectorizer()
+
+X_train = vectorizer.fit_transform(X_train)
+X_test = vectorizer.transform(X_test)
+
+# Train SVM classifier
+svm = SVC(kernel="linear")
+svm.fit(X_train, y_train)
+svm_pred = svm.predict(X_test)
+
+# Train Naive Bayes classifier
+nb = MultinomialNB()
+nb.fit(X_train, y_train)
+nb_pred = nb.predict(X_test)
+
+# Compare performance
+results = pd.DataFrame({
+    "Algorithm": ["SVM", "Naive Bayes"],
+    "Accuracy": [
+        accuracy_score(y_test, svm_pred),
+        accuracy_score(y_test, nb_pred)
+    ],
+    "Precision": [
+        precision_score(y_test, svm_pred, zero_division=0),
+        precision_score(y_test, nb_pred, zero_division=0)
+    ],
+    "Recall": [
+        recall_score(y_test, svm_pred, zero_division=0),
+        recall_score(y_test, nb_pred, zero_division=0)
+    ]
+})
+
+print(results)
+
+# Find best algorithm based on accuracy
+best = results.loc[results["Accuracy"].idxmax()]
+print("Best Algorithm:", best["Algorithm"])
